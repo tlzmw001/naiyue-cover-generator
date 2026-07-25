@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "generator": "built-in-image_gen",
+  "references": [
+    {
+      "role": "primary-style-authority",
+      "path": "skills/naiyue-cover/assets/style-references/whiteboard-primary.png",
+      "sha256": "d9c9bcd1f8682000c995fad10d0b24433bf9aa97089f5a2906c157b61b965a97"
+    },
+    {
+      "role": "mandatory-identity-reference",
+      "path": "skills/naiyue-cover/assets/ip/naiyue.png",
+      "sha256": "8bd4f65c052f55caf5c539a44a7d2605b3301ed74d16ac934e982a36064327b7"
+    }
+  ]
+}

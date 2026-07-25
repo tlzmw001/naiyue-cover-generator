@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "checkpoint": "visual-card-review",
+  "status": "approved",
+  "subject": {
+    "path": "experiments/naiyue-paragraph-graph/platform-choice-v1/visual-card.md",
+    "sha256": "dae02d04734c411308829c640e958b7e1a518b6c66f49e7ec7b5ec0de87e931c"
+  },
+  "reviewed_at": "2026-07-25T02:45:15.000Z",
+  "notes": "用户在看到建议流程和示例 visual card 后明确要求“先按这个流程跑一张图，看下效果”，批准本次最小实验进入生图。"
+}

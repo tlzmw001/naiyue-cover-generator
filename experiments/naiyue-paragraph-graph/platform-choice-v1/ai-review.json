@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "status": "reviewable-with-defect",
+  "expected_text": [
+    "云端 ComfyUI 怎么选？",
+    "Comfy Cloud",
+    "最省配置",
+    "RunComfy",
+    "开箱即用",
+    "24GB · 约 $1.75/hr",
+    "RunPod",
+    "灵活划算",
+    "Vast.ai",
+    "低价但波动"
+  ],
+  "observed_text": [
+    "云端 ComfyUI 怎么选？",
+    "Comfy Cloud",
+    "最省配置",
+    "RunComfy",
+    "开箱即用",
+    "24GB · 约 $1.75/hr",
+    "RunPod",
+    "灵活划算",
+    "Vast.ai",
+    "低价但波动"
+  ],
+  "expected_text_exact": true,
+  "extra_text": [
+    "Vast.ai 的价格标签图标中出现了一个额外的独立 $ 符号"
+  ],
+  "identity": {
+    "status": "passed",
+    "checked_traits": [
+      "silver-pink-twin-tails",
+      "pink-bow",
+      "ai-hair-clip",
+      "cyan-headset-and-microphone",
+      "green-eyes",
+      "white-sailor-uniform",
+      "pink-neckerchief"
+    ]
+  },
+  "pose": {
+    "status": "passed",
+    "pose_id": "pointing",
+    "intent_observed": true
+  },
+  "structure": {
+    "status": "passed",
+    "visual_type": "decision-map",
+    "items": [
+      "Comfy Cloud",
+      "RunComfy",
+      "RunPod",
+      "Vast.ai"
+    ],
+    "runcomfy_emphasized": true
+  },
+  "style": {
+    "status": "passed",
+    "profile_id": "naiyue-whiteboard",
+    "paragraph_hierarchy_observed": true,
+    "no_full_outer_border": true,
+    "no_rectangular_cards": true
+  },
+  "defects": [
+    {
+      "category": "extra-text",
+      "description": "Vast.ai 的价格标签图标中出现了提示词未允许的独立 $ 符号；除该符号外，所有规定文字均逐字正确。"
+    }
+  ]
+}

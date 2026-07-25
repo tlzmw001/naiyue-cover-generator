@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+import { lstat, readFile, readdir, readlink } from "node:fs/promises";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { loadRuntimeConfig } from "./lib/config-loader.mjs";
+import { sha256File, validateTransparentPng } from "./lib/spec-validator.mjs";
+import { renderFontProbe } from "./lib/text-layer.mjs";
+import { loadGraphRuntime } from "../../naiyue-paragraph-graph/scripts/lib/config-loader.mjs";
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(scriptDir, "../../..");
+
+const required = [
+  "package.json",
+  "skills/naiyue-cover/SKILL.md",
+  "skills/naiyue-cover/agents/openai.yaml",
+  "skills/naiyue-cover/assets/renderer.json",
+  "skills/naiyue-cover/assets/fonts.conf",
+  "skills/naiyue-cover/assets/characters/manifest.json",
+  "skills/naiyue-cover/assets/ip/naiyue.png",
+  "skills/naiyue-cover/assets/ip/manifest.json",
+  "skills/naiyue-cover/assets/ip/poses/presenting/presenting-standard-v1.png",
+  "skills/naiyue-cover/references/workflow.md",
+  "skills/naiyue-cover/references/formats.md",
+  "skills/naiyue-cover/references/visual-profiles/naiyue-whiteboard.yaml",
+  "skills/naiyue-cover/references/platform-presets.yaml",
+  "skills/naiyue-cover/references/prompt-templates/content-plan.md",
+  "skills/naiyue-cover/references/prompt-templates/cover.md",
+  "skills/naiyue-cover/references/prompt-templates/character-pose.md",
+  "skills/naiyue-cover/references/quality-rubric.md",
+  "skills/naiyue-cover/scripts/render.mjs",
+  "skills/naiyue-cover/scripts/render-v3.mjs",
+  "skills/naiyue-cover/scripts/register-master.mjs",
+  "skills/naiyue-cover/scripts/guard-asset-attempt.mjs",
+  "skills/naiyue-cover/scripts/guard-cover-attempt.mjs",
+  "skills/naiyue-cover/scripts/validate-character.mjs",
+  "skills/naiyue-cover/scripts/validate-run.mjs",
+  "skills/naiyue-cover/scripts/validate-v3-run.mjs",
+  "skills/naiyue-cover/scripts/lib/v3-spec-validator.mjs",
+  "skills/naiyue-cover/scripts/lib/master-artifact.mjs",
+  "skills/naiyue-cover/scripts/lib/platform-adapter.mjs",
+  "skills/naiyue-paragraph-graph/SKILL.md",
+  "skills/naiyue-paragraph-graph/agents/openai.yaml",
+  "skills/naiyue-paragraph-graph/assets/runtime.json",
+  "skills/naiyue-paragraph-graph/references/workflow.md",
+  "skills/naiyue-paragraph-graph/references/formats.md",
+  "skills/naiyue-paragraph-graph/references/visual-vocabulary.yaml",
+  "skills/naiyue-paragraph-graph/references/visual-profiles/naiyue-whiteboard-paragraph.yaml",
+  "skills/naiyue-paragraph-graph/references/prompt-templates/visual-plan.md",
+  "skills/naiyue-paragraph-graph/references/prompt-templates/paragraph-graph.md",
+  "skills/naiyue-paragraph-graph/references/quality-rubric.md",
+  "skills/naiyue-paragraph-graph/scripts/guard-graph-attempt.mjs",
+  "skills/naiyue-paragraph-graph/scripts/register-master.mjs",
+  "skills/naiyue-paragraph-graph/scripts/render.mjs",
+  "skills/naiyue-paragraph-graph/scripts/validate-run.mjs",
+  "skills/naiyue-paragraph-graph/scripts/lib/config-loader.mjs",
+  "skills/naiyue-paragraph-graph/scripts/lib/spec-validator.mjs",
+  "skills/naiyue-paragraph-graph/scripts/lib/artifact-pipeline.mjs"
+];
+
+async function walk(directory) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...(await walk(absolute)));
+    else files.push(absolute);
+  }
+  return files;
+}
+
+async function requireFiles() {
+  for (const relative of required) {
+    const stats = await lstat(path.join(projectRoot, relative));
+    if (!stats.isFile()) throw new Error(`required file is missing: ${relative}`);
+  }
+}
+
+async function checkJavaScript() {
+  const roots = [
+    path.join(projectRoot, "skills/naiyue-cover/scripts"),
+    path.join(projectRoot, "skills/naiyue-paragraph-graph/scripts"),
+    path.join(projectRoot, "tests")
+  ];
+  const files = (await Promise.all(roots.map(walk))).flat().filter((file) => file.endsWith(".mjs"));
+  for (const file of files) {
+    const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`syntax check failed for ${file}: ${result.stderr}`);
+    const lines = (await readFile(file, "utf8")).split("\n").length;
+    if (lines > 500) throw new Error(`${path.relative(projectRoot, file)} exceeds 500 lines`);
+  }
+}
+
+async function checkJsonAndFont() {
+  const skillRoot = path.join(projectRoot, "skills/naiyue-cover");
+  const graphRoot = path.join(projectRoot, "skills/naiyue-paragraph-graph");
+  const { config, profile, ipManifest } = await loadRuntimeConfig(skillRoot);
+  const graphRuntime = await loadGraphRuntime(projectRoot, graphRoot);
+  JSON.parse(await readFile(path.join(projectRoot, "package.json"), "utf8"));
+  if (
+    config.limits.cover_attempt_limit !== 2 ||
+    config.v3?.generator !== "built-in-image_gen" ||
+    config.v3?.min_dimension !== 256 ||
+    config.v3?.safe_padding_background !== "paper-only"
+  ) {
+    throw new Error("renderer config is missing the approved V3 limits");
+  }
+  if (
+    profile.imagegen?.mode !== "complete-cover" ||
+    profile.imagegen?.allow_code_title_overlay !== false ||
+    profile.safe_padding?.background !== "paper-only" ||
+    profile.safe_padding?.outer_border !== false ||
+    profile.safe_padding?.decorations !== false ||
+    profile.safe_padding?.semantic_content !== false
+  ) {
+    throw new Error("visual profile is missing the approved V3 imagegen or safe-padding rules");
+  }
+  await lstat(config.font.file);
+  await renderFontProbe(config);
+  const identityPath = path.join(skillRoot, "assets", ipManifest.identity.file);
+  if (await sha256File(identityPath) !== ipManifest.identity.sha256) {
+    throw new Error("identity reference hash does not match manifest");
+  }
+  await validateTransparentPng(identityPath, config, "identity reference");
+  let approved = 0;
+  for (const pose of ipManifest.poses) {
+    for (const variant of pose.variants) {
+      if (!variant.reviewed) continue;
+      approved += 1;
+      const posePath = path.join(skillRoot, "assets", variant.file);
+      if (await sha256File(posePath) !== variant.sha256) throw new Error(`${variant.variant_id} hash does not match manifest`);
+      await validateTransparentPng(posePath, config, variant.variant_id);
+    }
+  }
+  if (approved === 0) process.stdout.write("WARN IP manifest has no approved pose variants\n");
+  if (profile.colors.paper === "#0870D8" || profile.allowed_colors.includes("#0870D8")) {
+    throw new Error("whiteboard profile contains the retired enterprise-blue background");
+  }
+  if (
+    graphRuntime.runtimeConfig.limits.graph_attempt_limit !== 2 ||
+    graphRuntime.profileOverlay.composition.character_width_min !== 0.18 ||
+    graphRuntime.profileOverlay.composition.character_width_max !== 0.24
+  ) {
+    throw new Error("paragraph graph runtime is missing the approved attempt or character limits");
+  }
+}
+
+async function checkSymlink(relative, expectedTarget) {
+  const absolute = path.join(projectRoot, relative);
+  const stats = await lstat(absolute);
+  if (!stats.isSymbolicLink()) throw new Error(`${relative} must be a symlink`);
+  const target = await readlink(absolute);
+  const resolved = path.resolve(path.dirname(absolute), target);
+  if (resolved !== path.join(projectRoot, expectedTarget)) {
+    throw new Error(`${relative} points to the wrong source: ${target}`);
+  }
+}
+
+async function checkPlaceholders() {
+  const files = (
+    await Promise.all([
+      walk(path.join(projectRoot, "skills/naiyue-cover")),
+      walk(path.join(projectRoot, "skills/naiyue-paragraph-graph"))
+    ])
+  ).flat();
+  const forbidden = [
+    ["[TO", "DO:"].join(""),
+    ["Complete and ", "informative"].join(""),
+    ["Structuring This ", "Skill"].join(""),
+    ["Replace with the first ", "main section"].join("")
+  ];
+  for (const file of files) {
+    if (!(await lstat(file)).isFile()) continue;
+    const content = await readFile(file).catch(() => null);
+    if (!content) continue;
+    const text = content.toString("utf8");
+    for (const marker of forbidden) {
+      if (text.includes(marker)) throw new Error(`${path.relative(projectRoot, file)} contains ${marker}`);
+    }
+  }
+}
+
+await requireFiles();
+await checkJavaScript();
+await checkJsonAndFont();
+await checkSymlink(".agents/skills/naiyue-cover", "skills/naiyue-cover");
+await checkSymlink(".claude/skills/naiyue-cover", "skills/naiyue-cover");
+await checkSymlink(
+  ".agents/skills/naiyue-paragraph-graph",
+  "skills/naiyue-paragraph-graph"
+);
+await checkSymlink(
+  ".claude/skills/naiyue-paragraph-graph",
+  "skills/naiyue-paragraph-graph"
+);
+await checkPlaceholders();
+process.stdout.write("PROJECT_CHECK_PASS\n");

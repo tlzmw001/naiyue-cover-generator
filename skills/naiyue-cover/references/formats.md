@@ -1,0 +1,318 @@
+# V3 内容、Review 与 Artifact 格式
+
+所有 JSON 使用 UTF-8、两个空格缩进和末尾换行。运行路径必须是项目相对路径；用户 Review 必须绑定当前产物 SHA-256。
+
+## 1. V3 内容卡
+
+`runs/<run-id>/content-card.md`：
+
+```markdown
+# 封面内容卡：<run-id>
+
+## 来源
+- 文章：runs/<run-id>/article.md
+- SHA-256：<hash>
+
+## 标题
+- 第 1 行：普通「让 」；强调「Skill」
+- 第 2 行：普通「自己证明自己」
+
+## 核心概念
+- 摘要：让 Skill 用证据验证声称
+- metaphor_id：evidence-loop
+
+## 流程
+1. claims — clipboard-check — 声称清单
+2. review — human-review — 人工审阅
+3. test — sandbox-test — 沙箱实测
+4. verdict — evidence-verdict — 证据结论
+
+## 奈月
+- identity_id：naiyue
+- pose_id：pointing
+- pose_intent：奈月从右侧用食指指向证据结论
+
+## 输出与比例组
+- wide-191
+  - cover-large — custom-landscape — 1200 × 628
+  - cover-small — custom-landscape — 600 × 314
+
+## 主动省略
+- <封面未承载的信息及原因>
+
+## Review
+- 选项：批准 / 修改内容 / 停止
+```
+
+没有第二行标题时不写空行。比例相似但不完全相同的输出不能放在同组。
+
+## 2. 通用人工 Review
+
+内容卡、完整母图、calibration 和最终输出都使用相同 envelope：
+
+```json
+{
+  "version": 1,
+  "checkpoint": "content-card-review",
+  "status": "approved",
+  "subject": {
+    "path": "runs/article-slug/content-card.md",
+    "sha256": "64-char-lowercase-hex"
+  },
+  "reviewed_at": "2026-07-23T00:00:00.000Z",
+  "notes": "用户明确批准当前内容卡"
+}
+```
+
+允许的 checkpoint：
+
+- `content-card-review`
+- `full-cover-review`
+- `platform-calibration-review`
+- `final-output-review`
+
+`status` 只有用户明确批准后才能写 `approved`。聊天沉默、机械通过或 AI 自评不能生成批准记录。subject 变化后旧 Review 返回 `STALE_REVIEW`。
+
+固定位置：
+
+- `reviews/content-card.json` → `content-card.md`
+- `aspect-groups/<id>/user-review.json` → 当前 `master.png`
+- `calibrations/<id>/review.json` → 当前 `calibration.json`
+- `reviews/final-output.json` → 聚合 `references.json`
+
+## 3. `cover-spec.json` V3
+
+顶层字段固定为：
+
+```json
+{
+  "version": 3,
+  "run_id": "article-slug",
+  "source": {
+    "article_path": "runs/article-slug/article.md",
+    "article_sha256": "64-char-lowercase-hex"
+  },
+  "profile_id": "naiyue-whiteboard",
+  "title": {
+    "lines": [
+      {
+        "segments": [
+          { "text": "让 ", "emphasis": false },
+          { "text": "Skill", "emphasis": true }
+        ]
+      },
+      {
+        "segments": [
+          { "text": "自己证明自己", "emphasis": false }
+        ]
+      }
+    ]
+  },
+  "core_concept": {
+    "summary": "让 Skill 用证据验证声称",
+    "metaphor_id": "evidence-loop"
+  },
+  "flow": {
+    "items": [
+      { "id": "claims", "icon_id": "clipboard-check", "meaning": "声称清单" },
+      { "id": "review", "icon_id": "human-review", "meaning": "人工审阅" },
+      { "id": "test", "icon_id": "sandbox-test", "meaning": "沙箱实测" },
+      { "id": "verdict", "icon_id": "evidence-verdict", "meaning": "证据结论" }
+    ]
+  },
+  "character": {
+    "identity_id": "naiyue",
+    "pose_id": "pointing",
+    "pose_intent": "奈月从右侧用食指指向证据结论"
+  },
+  "aspect_groups": [
+    {
+      "id": "wide-191",
+      "master_output_id": "cover-large"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "cover-large",
+      "platform_id": "custom-landscape",
+      "width": 1200,
+      "height": 628,
+      "aspect_group_id": "wide-191",
+      "adaptation": { "mode": "none" }
+    },
+    {
+      "id": "cover-small",
+      "platform_id": "custom-landscape",
+      "width": 600,
+      "height": 314,
+      "aspect_group_id": "wide-191",
+      "adaptation": {
+        "mode": "evidence-safe-padding",
+        "calibration_path": "runs/article-slug/calibrations/x-feed/calibration.json"
+      }
+    }
+  ]
+}
+```
+
+严格规则：
+
+- 拒绝未知与缺失字段。
+- ID 为小写字母、数字和连字符，最长 64 字符。
+- 标题 1～2 行，每行 1～4 个非空片段，至少一个重点片段。
+- 流程 3～4 步，ID 唯一；icon 与 metaphor 只能来自 renderer 白名单。
+- output 1～6 个；单边 256～4096；比例 1.5～2.5；总像素不超过配置。
+- 同组 output 通过整数交叉乘法得到完全相同宽高比。
+- group 的 `master_output_id` 必须引用本组 output。
+- `pose_id` 是语义，不需要 V2 透明 pose variant。
+- adaptation 只允许 `none` 或 `evidence-safe-padding`。
+- calibration 路径必须等于 `runs/<run-id>/calibrations/<id>/calibration.json`。
+
+## 4. 完整母图 references
+
+`aspect-groups/<group-id>/references.json`：
+
+```json
+{
+  "version": 1,
+  "generator": "built-in-image_gen",
+  "references": [
+    {
+      "role": "primary-style-authority",
+      "path": "skills/naiyue-cover/assets/style-references/whiteboard-primary.png",
+      "sha256": "64-char-lowercase-hex"
+    },
+    {
+      "role": "mandatory-identity-reference",
+      "path": "skills/naiyue-cover/assets/ip/naiyue.png",
+      "sha256": "64-char-lowercase-hex"
+    }
+  ]
+}
+```
+
+可选 role 为 `approved-master-cover-reference`。所有 reference 必须位于项目内且 hash 匹配；身份和主风格 role 必须指向正式配置资产。
+
+登记时把每次 prompt、references、raw、master 和 artifact 保存到 `aspect-groups/<id>/attempts/attempt-<n>/`。同一 attempt 目录禁止覆盖；组根目录只表示当前候选。
+
+## 5. AI 完整封面检查
+
+`aspect-groups/<group-id>/ai-review.json`：
+
+```json
+{
+  "version": 1,
+  "status": "passed",
+  "title_expected": ["让 Skill", "自己证明自己"],
+  "title_observed": ["让 Skill", "自己证明自己"],
+  "title_exact": true,
+  "extra_text": [],
+  "identity": {
+    "status": "passed",
+    "checked_traits": [
+      "silver-pink-twin-tails",
+      "pink-bow",
+      "ai-hair-clip",
+      "cyan-headset-and-microphone",
+      "green-eyes",
+      "white-sailor-uniform",
+      "pink-neckerchief"
+    ]
+  },
+  "pose": {
+    "status": "passed",
+    "pose_id": "pointing",
+    "intent_observed": true
+  },
+  "flow": {
+    "status": "passed",
+    "item_ids": ["claims", "review", "test", "verdict"]
+  },
+  "style": {
+    "status": "passed",
+    "profile_id": "naiyue-whiteboard"
+  },
+  "defects": []
+}
+```
+
+任何失败项、标题差异、额外文字、缺失身份 trait 或非空 defects 都不能进入 `full-cover-review` 的批准路径。
+
+## 6. 平台 calibration
+
+`calibrations/<id>/calibration.json`：
+
+```json
+{
+  "version": 1,
+  "id": "bilibili-desktop-upload-preview",
+  "platform_id": "bilibili-landscape",
+  "surface_id": "desktop-upload-preview",
+  "source": {
+    "path": "runs/article-slug/calibrations/bilibili-desktop-upload-preview/source.png",
+    "sha256": "64-char-lowercase-hex",
+    "width": 1600,
+    "height": 900
+  },
+  "sample_upload": {
+    "width": 1200,
+    "height": 628
+  },
+  "visible_crop": {
+    "left": 0.08,
+    "top": 0.10,
+    "right": 0.92,
+    "bottom": 0.90
+  },
+  "basis": "visual-analysis-of-user-platform-screenshot",
+  "notes": "只适用于记录的平台 surface 与设备条件"
+}
+```
+
+source 必须是同目录的 `source.png`，hash 与像素匹配；sample upload 与引用 output 比例必须完全一致；normalized crop 位于 `[0,1]` 且有正面积。`review.json` 批准前不能用于安全留边。
+
+## 7. V3 validation
+
+`validation.json`：
+
+```json
+{
+  "version": 3,
+  "status": "mechanically-passed",
+  "human_status": "pending-final-output-review",
+  "run_id": "article-slug",
+  "outputs": [
+    {
+      "output_id": "cover-large",
+      "platform_id": "custom-landscape",
+      "aspect_group_id": "wide-191",
+      "width": 1200,
+      "height": 628,
+      "sha256": "64-char-lowercase-hex",
+      "adaptation_mode": "none",
+      "transform": {
+        "scale_x": 1,
+        "scale_y": 1,
+        "direct_stretch": false
+      },
+      "visible_crop": {},
+      "inserted_cover": {},
+      "outer_background": null,
+      "mechanical_status": "passed",
+      "human_status": "pending"
+    }
+  ]
+}
+```
+
+`render-v3.mjs` 只写机械状态。`validate-v3-run.mjs` 找到与当前 `references.json` hash 匹配的最终 Review 后，才在命令结果中返回 `human_status: accepted`。
+
+## 8. V2 兼容格式
+
+历史 V2 spec 继续由 `scripts/lib/spec-validator.mjs` 严格校验。其顶层字段保持：
+
+```text
+version, run_id, source, profile_id, title, core_concept, flow, character, outputs
+```
+
+V2 output 继续包含 `pose_variant_id`，并要求 manifest 中已人审且支持目标 layout family。V2 validation 继续使用 `version: 2`、`mechanically-passed` 和 `pending-final-cover-review`。V3 文件不能传给 V2 CLI，V2 Review 也不能当作 V3 Review。

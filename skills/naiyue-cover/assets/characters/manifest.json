@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "presenting",
+      "file": "characters/presenting.png",
+      "sha256": "68150b08ceb73db8deb62ac9c58996dc1d5a1683d26d1a3ded52a212bec38385",
+      "facing": "left",
+      "reviewed": true
+    }
+  ]
+}

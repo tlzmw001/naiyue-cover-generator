@@ -1,0 +1,58 @@
+version: 1
+presets:
+  custom-landscape:
+    name: 自定义横版
+    ratio_hint: [1.5, 2.5]
+    v3_crop_evidence: optional
+    safe_area:
+      left: 0.08
+      top: 0.10
+      right: 0.92
+      bottom: 0.90
+    preview_crop:
+      left: 0.03
+      top: 0.04
+      right: 0.97
+      bottom: 0.96
+  x-landscape:
+    name: X 横图
+    ratio_hint: [1.8, 2.5]
+    v3_crop_evidence: required-for-safe-padding
+    safe_area:
+      left: 0.10
+      top: 0.12
+      right: 0.90
+      bottom: 0.88
+    preview_crop:
+      left: 0.04
+      top: 0.05
+      right: 0.96
+      bottom: 0.95
+  bilibili-landscape:
+    name: B站横版
+    ratio_hint: [1.6, 1.9]
+    v3_crop_evidence: required-for-safe-padding
+    safe_area:
+      left: 0.08
+      top: 0.10
+      right: 0.92
+      bottom: 0.90
+    preview_crop:
+      left: 0.03
+      top: 0.04
+      right: 0.97
+      bottom: 0.96
+  wechat-landscape:
+    name: 微信公众号横图
+    ratio_hint: [1.8, 2.5]
+    v3_crop_evidence: required-for-safe-padding
+    safe_area:
+      left: 0.12
+      top: 0.12
+      right: 0.88
+      bottom: 0.88
+    preview_crop:
+      left: 0.05
+      top: 0.05
+      right: 0.95
+      bottom: 0.95

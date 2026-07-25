@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "experiment": "naiyue-paragraph-graph",
+  "visual_type": "decision-map",
+  "generator": "built-in-image_gen",
+  "attempt": 1,
+  "source_artifact": {
+    "path": "/Users/zmw/.codex/generated_images/019f663d-b43f-7631-add0-36f82bba7ba0/call_nyDS8YZAQK3gX79uy9nF8SQr.png",
+    "sha256": "e4f29d8a76fdef539203fc82710fd16a170a3ce8d00c43dc8fac7582b8b1fcbb"
+  },
+  "prompt": {
+    "path": "experiments/naiyue-paragraph-graph/platform-choice-v1/prompt.md",
+    "sha256": "537a7ee6643d194d7c2d59164ee65e8169bbb1e54024da98756fbe0aa7add8e4"
+  },
+  "references": {
+    "path": "experiments/naiyue-paragraph-graph/platform-choice-v1/references.json",
+    "sha256": "024cacd9343e6726928f3b2e21cb2e6620f7daa46f5b2c2265d98d032bf04b9c"
+  },
+  "raw": {
+    "path": "experiments/naiyue-paragraph-graph/platform-choice-v1/raw.png",
+    "width": 1672,
+    "height": 941,
+    "sha256": "e4f29d8a76fdef539203fc82710fd16a170a3ce8d00c43dc8fac7582b8b1fcbb"
+  },
+  "output": {
+    "path": "experiments/naiyue-paragraph-graph/platform-choice-v1/output-1600x900.png",
+    "width": 1600,
+    "height": 900,
+    "sha256": "3c12c1e1b2d6ffa18b37aefc1cfd133666c14db8c37c4b04739e000827482bc7"
+  },
+  "normalization": {
+    "method": "aspect-preserving-cover-centre",
+    "scale_x": 0.9569377990430622,
+    "scale_y": 0.9569377990430622,
+    "crop": {
+      "left": 0,
+      "top": 0.23923444976077235,
+      "width": 1600,
+      "height": 900
+    },
+    "direct_stretch": false
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "identity": {
+    "id": "naiyue",
+    "file": "ip/naiyue.png",
+    "sha256": "8bd4f65c052f55caf5c539a44a7d2605b3301ed74d16ac934e982a36064327b7",
+    "reviewed": true,
+    "core_traits": [
+      "silver-pink-twin-tails",
+      "pink-bow",
+      "ai-hair-clip",
+      "cyan-headset-and-microphone",
+      "green-eyes",
+      "white-sailor-uniform",
+      "pink-neckerchief"
+    ]
+  },
+  "poses": [
+    {
+      "pose_id": "presenting",
+      "variants": [
+        {
+          "variant_id": "presenting-standard-v1",
+          "file": "ip/poses/presenting/presenting-standard-v1.png",
+          "sha256": "68150b08ceb73db8deb62ac9c58996dc1d5a1683d26d1a3ded52a212bec38385",
+          "reviewed": true,
+          "layout_families": ["standard"],
+          "facing": "left",
+          "face_box": { "x": 0.355, "y": 0.084, "width": 0.346, "height": 0.327 },
+          "gesture_anchor": { "x": 0.11, "y": 0.47 },
+          "provenance": {
+            "kind": "promoted-approved-legacy",
+            "reference_sha256": "8bd4f65c052f55caf5c539a44a7d2605b3301ed74d16ac934e982a36064327b7",
+            "prompt_sha256": null,
+            "raw_artifact": null
+          },
+          "identity_review": "approved-before-v2-migration"
+        }
+      ]
+    }
+  ]
+}
