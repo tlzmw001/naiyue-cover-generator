@@ -46,6 +46,25 @@ function sameValues(left, right) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function sameSharedCropContract(left, right) {
+  if (
+    left.basis !== right.basis ||
+    left.visible_crops.length !== right.visible_crops.length
+  ) {
+    return false;
+  }
+  return left.visible_crops.every((crop, index) => {
+    const other = right.visible_crops[index];
+    return (
+      crop.id === other.id &&
+      crop.left === other.left &&
+      crop.top === other.top &&
+      crop.right === other.right &&
+      crop.bottom === other.bottom
+    );
+  });
+}
+
 function validateTitle(title, config) {
   exactKeys(title, ["lines"], "title");
   if (!Array.isArray(title.lines) || title.lines.length < 1 || title.lines.length > config.title.max_lines) {
@@ -86,20 +105,20 @@ function validateFlow(flow, config) {
   }
 }
 
-function validateDimensions(output, index, config) {
+function validateDimensions(output, label, config) {
   const minimum = config.v3.min_dimension;
   for (const dimension of ["width", "height"]) {
     const value = output[dimension];
     if (!Number.isInteger(value) || value < minimum || value > config.limits.max_dimension) {
-      fail("INVALID_V3_SPEC", `outputs[${index}].${dimension} is outside configured limits`);
+      fail("INVALID_V3_SPEC", `${label}.${dimension} is outside configured limits`);
     }
   }
   if (output.width * output.height > config.limits.max_pixels) {
-    fail("INVALID_V3_SPEC", `outputs[${index}] exceeds max pixel count`);
+    fail("INVALID_V3_SPEC", `${label} exceeds max pixel count`);
   }
   const ratio = output.width / output.height;
   if (ratio < config.limits.min_aspect_ratio || ratio > config.limits.max_aspect_ratio) {
-    fail("INVALID_V3_SPEC", `outputs[${index}] aspect ratio is unsupported`);
+    fail("INVALID_V3_SPEC", `${label} aspect ratio is unsupported`);
   }
 }
 
@@ -120,6 +139,37 @@ function calibrationPath(value, runId, label) {
   }
 }
 
+function validateSharedCrops(crops, label) {
+  if (!Array.isArray(crops) || crops.length < 2 || crops.length > 4) {
+    fail("INVALID_V3_SPEC", `${label} must contain 2 to 4 crops`);
+  }
+  const ids = new Set();
+  for (const [index, crop] of crops.entries()) {
+    const cropLabel = `${label}[${index}]`;
+    exactKeys(crop, ["id", "left", "top", "right", "bottom"], cropLabel);
+    safeId(crop.id, `${cropLabel}.id`);
+    if (ids.has(crop.id)) fail("INVALID_V3_SPEC", `${label} contains duplicate crop id: ${crop.id}`);
+    ids.add(crop.id);
+    for (const edge of ["left", "top", "right", "bottom"]) {
+      if (typeof crop[edge] !== "number" || crop[edge] < 0 || crop[edge] > 1) {
+        fail("INVALID_V3_SPEC", `${cropLabel}.${edge} must be between 0 and 1`);
+      }
+    }
+    if (crop.left >= crop.right || crop.top >= crop.bottom) {
+      fail("INVALID_V3_SPEC", `${cropLabel} must have positive area`);
+    }
+  }
+  const intersection = {
+    left: Math.max(...crops.map((crop) => crop.left)),
+    top: Math.max(...crops.map((crop) => crop.top)),
+    right: Math.min(...crops.map((crop) => crop.right)),
+    bottom: Math.min(...crops.map((crop) => crop.bottom))
+  };
+  if (intersection.left >= intersection.right || intersection.top >= intersection.bottom) {
+    fail("INVALID_V3_SPEC", `${label} must have a positive common intersection`);
+  }
+}
+
 function validateAdaptation(adaptation, runId, label) {
   object(adaptation, label);
   if (adaptation.mode === "none") {
@@ -129,6 +179,14 @@ function validateAdaptation(adaptation, runId, label) {
   if (adaptation.mode === "evidence-safe-padding") {
     exactKeys(adaptation, ["mode", "calibration_path"], label);
     calibrationPath(adaptation.calibration_path, runId, `${label}.calibration_path`);
+    return;
+  }
+  if (adaptation.mode === "shared-crop-core") {
+    exactKeys(adaptation, ["mode", "basis", "visible_crops"], label);
+    if (adaptation.basis !== "user-approved-theoretical-crops") {
+      fail("INVALID_V3_SPEC", `${label}.basis must identify user-approved theoretical crops`);
+    }
+    validateSharedCrops(adaptation.visible_crops, `${label}.visible_crops`);
     return;
   }
   fail("INVALID_V3_SPEC", `${label}.mode is unsupported`);
@@ -149,6 +207,13 @@ export function validateV3SpecShape(spec, config, platforms, manifest) {
     "spec"
   );
   if (spec.version !== 3) fail("INVALID_V3_SPEC", "spec.version must be 3");
+  if (
+    manifest.version !== 3 ||
+    Object.keys(manifest).length !== 2 ||
+    !Object.hasOwn(manifest, "identity")
+  ) {
+    fail("BLOCKED_CHARACTER_ASSET", "IP manifest must use identity-only version 3");
+  }
   safeId(spec.run_id, "run_id");
   exactKeys(spec.source, ["article_path", "article_sha256"], "source");
   if (spec.source.article_path !== `runs/${spec.run_id}/article.md`) {
@@ -196,7 +261,7 @@ export function validateV3SpecShape(spec, config, platforms, manifest) {
     }
     if (outputIds.has(output.id)) fail("INVALID_V3_SPEC", `duplicate output id: ${output.id}`);
     outputIds.add(output.id);
-    validateDimensions(output, index, config);
+    validateDimensions(output, `outputs[${index}]`, config);
     validateAdaptation(output.adaptation, spec.run_id, `outputs[${index}].adaptation`);
   }
   if (!Array.isArray(spec.aspect_groups) || spec.aspect_groups.length < 1) {
@@ -204,14 +269,37 @@ export function validateV3SpecShape(spec, config, platforms, manifest) {
   }
   const groupIds = new Set();
   for (const [index, group] of spec.aspect_groups.entries()) {
-    exactKeys(group, ["id", "master_output_id"], `aspect_groups[${index}]`);
+    const groupLabel = `aspect_groups[${index}]`;
+    const hasSemanticCore = Object.hasOwn(group, "semantic_core");
+    exactKeys(
+      group,
+      hasSemanticCore ? ["id", "master_output_id", "semantic_core"] : ["id", "master_output_id"],
+      groupLabel
+    );
     safeId(group.id, `aspect_groups[${index}].id`);
     safeId(group.master_output_id, `aspect_groups[${index}].master_output_id`);
+    if (hasSemanticCore) {
+      exactKeys(group.semantic_core, ["width", "height"], `${groupLabel}.semantic_core`);
+      validateDimensions(group.semantic_core, `${groupLabel}.semantic_core`, config);
+    }
     if (groupIds.has(group.id)) fail("INVALID_V3_SPEC", `duplicate aspect group id: ${group.id}`);
     groupIds.add(group.id);
     const outputs = spec.outputs.filter((output) => output.aspect_group_id === group.id);
     const master = outputs.find((output) => output.id === group.master_output_id);
     if (!master) fail("INVALID_V3_SPEC", `${group.id}.master_output_id must reference an output in that group`);
+    const sharedOutputs = outputs.filter((output) => output.adaptation.mode === "shared-crop-core");
+    if (hasSemanticCore && sharedOutputs.length !== outputs.length) {
+      fail("INVALID_V3_SPEC", `${group.id} semantic_core requires every group output to use shared-crop-core`);
+    }
+    if (
+      hasSemanticCore &&
+      sharedOutputs.some((output) => !sameSharedCropContract(sharedOutputs[0].adaptation, output.adaptation))
+    ) {
+      fail("INVALID_V3_SPEC", `${group.id} outputs must share exactly the same crop contract`);
+    }
+    if (!hasSemanticCore && sharedOutputs.length > 0) {
+      fail("INVALID_V3_SPEC", `${group.id} shared-crop-core requires semantic_core dimensions`);
+    }
     for (const output of outputs) {
       if (!ratiosEqual(master, output)) {
         fail("INVALID_V3_SPEC", `${group.id} outputs must use exactly the same aspect ratio`);

@@ -13,8 +13,8 @@
 
 ### 母图与比例
 
-- raw 与目标比例的相对误差不超过 renderer 配置。
-- `master.png` 等于本组 `master_output_id` 的精确宽高。
+- raw 与本组实际母图目标比例的相对误差不超过 renderer 配置。
+- 普通组的 `master.png` 等于本组 `master_output_id` 的精确宽高；`shared-crop-core` 组等于 `semantic_core` 的精确宽高。
 - raw 到 master 使用等比 `cover` 和居中裁切，`scale_x === scale_y`。
 - 每个 aspect group 内的 outputs 具有完全相同宽高比。
 - 不同比例不复用同一 master。
@@ -35,6 +35,17 @@
 - 外围只来自 profile 纸张背景。
 - 外围 `outer_border: false`、`decorations: false`、`semantic_content: false`。
 - 内层封面的单一原边框可以保留。
+
+### 共同裁切核心
+
+- `shared-crop-core` 只使用 `user-approved-theoretical-crops`，不冒充截图 calibration。
+- group 的 `master.png` 等于 `semantic_core.width × semantic_core.height`，raw 与 semantic core 比例漂移不超过配置。
+- 2～4 个 display crops 均有正面积和正交集；标准 visible preview 等于交集像素尺寸。
+- semantic core 使用 `fit: inside` 完整位于每个 display crop，禁止跨比例 `cover` 裁切和横纵拉伸。
+- semantic core 顶部 12.5% 的样本通过纸张-only 检查；ink ratio 不超过 profile 阈值。
+- 外围背景来自该样本的确定性镜像铺展，`outer_border`、`decorations` 和 `semantic_content` 均为 false。
+- 每个 display crop 的实际预览存在，尺寸、crop、hash 与 output artifact 接线。
+- 同一 master 与 spec 连续渲染两次得到相同上传图和预览 hash。
 
 ## AI 对照检查
 

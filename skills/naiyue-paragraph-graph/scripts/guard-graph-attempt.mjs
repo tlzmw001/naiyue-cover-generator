@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { recordAssetAttempt } from "../../naiyue-cover/scripts/guard-asset-attempt.mjs";
+import { recordGenerationAttempt } from "../../naiyue-cover/scripts/lib/attempt-state.mjs";
 import { loadGraphRuntime } from "./lib/config-loader.mjs";
 
 const SAFE_ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
@@ -22,7 +22,7 @@ async function main() {
   const graphRoot = path.join(projectRoot, "skills", "naiyue-paragraph-graph");
   const args = parseArgs(process.argv.slice(2));
   const runtime = await loadGraphRuntime(projectRoot, graphRoot);
-  const result = await recordAssetAttempt({
+  const result = await recordGenerationAttempt({
     filePath: path.join(
       projectRoot,
       "runs",

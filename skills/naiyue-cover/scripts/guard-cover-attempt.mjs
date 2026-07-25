@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { recordAssetAttempt } from "./guard-asset-attempt.mjs";
+import { recordGenerationAttempt } from "./lib/attempt-state.mjs";
 
 const SAFE_ID = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
@@ -24,7 +24,7 @@ async function main() {
   const config = JSON.parse(
     await readFile(path.join(projectRoot, "skills/naiyue-cover/assets/renderer.json"), "utf8")
   );
-  const result = await recordAssetAttempt({
+  const result = await recordGenerationAttempt({
     filePath: path.join(projectRoot, "runs", args.run, "cover-attempts.json"),
     issueId: args.issue,
     limit: config.limits.cover_attempt_limit

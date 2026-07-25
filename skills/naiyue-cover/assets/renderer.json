@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "font": {
     "family": "Hiragino Sans GB",
     "file": "/System/Library/Fonts/Hiragino Sans GB.ttc",
@@ -7,27 +7,19 @@
     "probe": "耐阅封面测试"
   },
   "limits": {
-    "min_dimension": 320,
     "max_dimension": 4096,
     "max_pixels": 16777216,
     "min_aspect_ratio": 1.5,
     "max_aspect_ratio": 2.5,
     "max_outputs": 6,
-    "asset_attempt_limit": 3,
     "cover_attempt_limit": 2,
     "max_input_pixels": 16777216
   },
   "title": {
     "max_lines": 2,
-    "max_segments_per_line": 4,
-    "max_font_size": 118,
-    "min_font_size": 54,
-    "font_size_step": 2,
-    "line_gap_ratio": 0.03,
-    "rough_offsets": 2
+    "max_segments_per_line": 4
   },
   "diagram": {
-    "gap_ratio": 0.025,
     "icon_ids": [
       "clipboard-check",
       "human-review",
@@ -39,35 +31,6 @@
       "code"
     ],
     "metaphor_ids": ["evidence-loop", "learning-path", "build-cycle", "filter-funnel"]
-  },
-  "layouts": {
-    "ultrawide": {
-      "min_ratio": 2.1,
-      "max_ratio": 2.5,
-      "content_width": 0.54,
-      "character_width": 0.32,
-      "title_height": 0.46,
-      "region_gap": 0.035,
-      "flow_direction": "horizontal"
-    },
-    "standard": {
-      "min_ratio": 1.7,
-      "max_ratio": 2.1,
-      "content_width": 0.56,
-      "character_width": 0.32,
-      "title_height": 0.46,
-      "region_gap": 0.035,
-      "flow_direction": "horizontal"
-    },
-    "compact": {
-      "min_ratio": 1.5,
-      "max_ratio": 1.7,
-      "content_width": 0.57,
-      "character_width": 0.32,
-      "title_height": 0.45,
-      "region_gap": 0.03,
-      "flow_direction": "horizontal"
-    }
   },
   "v3": {
     "generator": "built-in-image_gen",

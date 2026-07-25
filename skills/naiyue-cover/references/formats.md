@@ -164,9 +164,67 @@
 - output 1～6 个；单边 256～4096；比例 1.5～2.5；总像素不超过配置。
 - 同组 output 通过整数交叉乘法得到完全相同宽高比。
 - group 的 `master_output_id` 必须引用本组 output。
-- `pose_id` 是语义，不需要 V2 透明 pose variant。
-- adaptation 只允许 `none` 或 `evidence-safe-padding`。
+- `pose_id` 是语义；人物姿势由完整封面生成过程实现，不绑定透明 pose variant。
+- adaptation 只允许 `none`、`evidence-safe-padding` 或 `shared-crop-core`。
 - calibration 路径必须等于 `runs/<run-id>/calibrations/<id>/calibration.json`。
+
+### 3.1 `shared-crop-core`
+
+同一张 16:10 上传图需要兼容理论 4:3 与 16:9 中心裁切时：
+
+```json
+{
+  "aspect_groups": [
+    {
+      "id": "bilibili-shared",
+      "master_output_id": "bilibili-upload",
+      "semantic_core": {
+        "width": 1500,
+        "height": 1000
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "bilibili-upload",
+      "platform_id": "bilibili-landscape",
+      "width": 1920,
+      "height": 1200,
+      "aspect_group_id": "bilibili-shared",
+      "adaptation": {
+        "mode": "shared-crop-core",
+        "basis": "user-approved-theoretical-crops",
+        "visible_crops": [
+          {
+            "id": "center-4x3",
+            "left": 0.08333333333333333,
+            "top": 0,
+            "right": 0.9166666666666666,
+            "bottom": 1
+          },
+          {
+            "id": "center-16x9",
+            "left": 0,
+            "top": 0.05,
+            "right": 1,
+            "bottom": 0.95
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+严格规则：
+
+- `visible_crops` 为 2～4 个唯一小写 hyphen ID。
+- 每个 normalized crop 位于 `[0,1]`、有正面积，全部 crop 有正交集。
+- `basis` 只能是 `user-approved-theoretical-crops`。
+- 使用该 mode 的 group 必须声明 `semantic_core`；声明后的全部组内 outputs 都使用该 mode。
+- semantic core 与 outputs 分别遵守 V3 尺寸、比例和像素限制。
+- 同组 outputs 仍使用完全相同的上传比例；semantic core 可以使用不同的生图比例。
+- 理论 crop 不是 calibration，不能声明平台已实测保证。
 
 ## 4. 完整母图 references
 
@@ -307,12 +365,39 @@ source 必须是同目录的 `source.png`，hash 与像素匹配；sample upload
 
 `render-v3.mjs` 只写机械状态。`validate-v3-run.mjs` 找到与当前 `references.json` hash 匹配的最终 Review 后，才在命令结果中返回 `human_status: accepted`。
 
-## 8. V2 兼容格式
+`shared-crop-core` output artifact 额外包含：
 
-历史 V2 spec 继续由 `scripts/lib/spec-validator.mjs` 严格校验。其顶层字段保持：
-
-```text
-version, run_id, source, profile_id, title, core_concept, flow, character, outputs
+```json
+{
+  "adaptation_mode": "shared-crop-core",
+  "crop_basis": "user-approved-theoretical-crops",
+  "visible_crop": {
+    "x": 160,
+    "y": 60,
+    "width": 1600,
+    "height": 1080
+  },
+  "visible_crops": [
+    { "id": "center-4x3", "x": 160, "y": 0, "width": 1600, "height": 1200 },
+    { "id": "center-16x9", "x": 0, "y": 60, "width": 1920, "height": 1080 }
+  ],
+  "background_sample": {
+    "crop": { "x": 0, "y": 0, "width": 1500, "height": 125 },
+    "sha256": "64-char-lowercase-hex",
+    "ink_ratio": 0,
+    "max_ink_ratio": 0.01
+  },
+  "previews": {
+    "display_crops": [
+      {
+        "id": "center-4x3",
+        "crop": { "x": 160, "y": 0, "width": 1600, "height": 1200 },
+        "path": "runs/article-slug/previews/bilibili-upload-visible-center-4x3.png",
+        "sha256": "64-char-lowercase-hex"
+      }
+    ]
+  }
+}
 ```
 
-V2 output 继续包含 `pose_variant_id`，并要求 manifest 中已人审且支持目标 layout family。V2 validation 继续使用 `version: 2`、`mechanically-passed` 和 `pending-final-cover-review`。V3 文件不能传给 V2 CLI，V2 Review 也不能当作 V3 Review。
+标准 `previews/<output-id>-visible.png` 保存全部裁切的共同交集；每个 display crop 另存一个实际裁切预览。

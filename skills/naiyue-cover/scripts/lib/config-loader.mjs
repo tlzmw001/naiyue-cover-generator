@@ -18,8 +18,10 @@ function requireObject(value, label) {
 }
 
 function validateConfig(config, profile, platforms, manifest) {
-  if (config.version !== 2) throw new CoverError("INVALID_CONFIG", "renderer config must use version 2");
-  requireObject(config.layouts, "renderer layouts");
+  if (config.version !== 3) throw new CoverError("INVALID_CONFIG", "renderer config must use version 3");
+  if ("layouts" in config || "asset_attempt_limit" in config.limits) {
+    throw new CoverError("INVALID_CONFIG", "renderer config still contains retired V2 fields");
+  }
   requireObject(profile.colors, "profile colors");
   if (profile.id !== "naiyue-whiteboard" || profile.version !== 1) {
     throw new CoverError("INVALID_CONFIG", "visual profile must be naiyue-whiteboard version 1");
@@ -31,8 +33,20 @@ function validateConfig(config, profile, platforms, manifest) {
   if (platforms.version !== 1) {
     throw new CoverError("INVALID_CONFIG", "platform presets must use version 1");
   }
-  if (manifest.version !== 2 || manifest.identity?.id !== "naiyue" || !Array.isArray(manifest.poses)) {
-    throw new CoverError("INVALID_CONFIG", "IP manifest must use version 2 with naiyue identity");
+  for (const [id, preset] of Object.entries(platforms.presets)) {
+    if ("safe_area" in preset || "preview_crop" in preset) {
+      throw new CoverError("INVALID_CONFIG", `${id} contains a retired inferred safe area`);
+    }
+  }
+  const manifestKeys = Object.keys(manifest);
+  if (
+    manifest.version !== 3 ||
+    manifest.identity?.id !== "naiyue" ||
+    manifestKeys.length !== 2 ||
+    !manifestKeys.includes("version") ||
+    !manifestKeys.includes("identity")
+  ) {
+    throw new CoverError("INVALID_CONFIG", "IP manifest must use identity-only version 3");
   }
 }
 
@@ -46,10 +60,4 @@ export async function loadRuntimeConfig(skillRoot) {
   ]);
   validateConfig(config, profile, platforms, ipManifest);
   return { config, profile, platforms, ipManifest };
-}
-
-export function resolvePlatform(platforms, platformId) {
-  const preset = platforms.presets[platformId];
-  if (!preset) throw new CoverError("INVALID_SPEC", `unknown platform_id: ${platformId}`);
-  return preset;
 }

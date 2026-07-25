@@ -29,6 +29,10 @@ function within(candidate, parent) {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
+function masterDimensions(group, masterOutput) {
+  return group.semantic_core ?? masterOutput;
+}
+
 async function validateAttemptState(runDir, groupId, limit) {
   let state;
   try {
@@ -138,22 +142,23 @@ export async function registerMasterArtifact({
   if (rawMeta.format !== "png" || !rawMeta.width || !rawMeta.height) {
     fail("INVALID_MASTER_ARTIFACT", "image_gen artifact must be a valid PNG");
   }
+  const target = masterDimensions(group, masterOutput);
   const rawRatio = rawMeta.width / rawMeta.height;
-  const targetRatio = masterOutput.width / masterOutput.height;
+  const targetRatio = target.width / target.height;
   const ratioError = Math.abs(rawRatio - targetRatio) / targetRatio;
   if (ratioError > config.v3.max_raw_ratio_relative_error) {
     fail("INVALID_MASTER_ARTIFACT", `raw image aspect ratio drift ${ratioError.toFixed(4)} exceeds configured limit`);
   }
   const master = await sharp(source, { limitInputPixels: config.limits.max_input_pixels })
     .resize({
-      width: masterOutput.width,
-      height: masterOutput.height,
+      width: target.width,
+      height: target.height,
       fit: "cover",
       position: "centre"
     })
     .png({ compressionLevel: 9, adaptiveFiltering: false })
     .toBuffer();
-  const scale = Math.max(masterOutput.width / rawMeta.width, masterOutput.height / rawMeta.height);
+  const scale = Math.max(target.width / rawMeta.width, target.height / rawMeta.height);
   const scaledWidth = rawMeta.width * scale;
   const scaledHeight = rawMeta.height * scale;
   const rawSha256 = await sha256Buffer(source);
@@ -171,6 +176,7 @@ export async function registerMasterArtifact({
     version: 3,
     group_id: group.id,
     master_output_id: masterOutput.id,
+    master_kind: group.semantic_core ? "semantic-core" : "output-cover",
     attempt,
     generator: "built-in-image_gen",
     source_artifact: {
@@ -193,8 +199,8 @@ export async function registerMasterArtifact({
     },
     master: {
       path: masterRelative,
-      width: masterOutput.width,
-      height: masterOutput.height,
+      width: target.width,
+      height: target.height,
       sha256: masterSha256
     },
     normalization: {
@@ -202,10 +208,10 @@ export async function registerMasterArtifact({
       scale_x: scale,
       scale_y: scale,
       crop: {
-        left: Math.max(0, (scaledWidth - masterOutput.width) / 2),
-        top: Math.max(0, (scaledHeight - masterOutput.height) / 2),
-        width: masterOutput.width,
-        height: masterOutput.height
+        left: Math.max(0, (scaledWidth - target.width) / 2),
+        top: Math.max(0, (scaledHeight - target.height) / 2),
+        width: target.width,
+        height: target.height
       },
       direct_stretch: false
     }
@@ -256,10 +262,15 @@ export async function loadRegisteredMaster({ projectRoot, runDir, group, masterO
     fail("INVALID_MASTER_ARTIFACT", `${group.id} raw or master hash changed`);
   }
   const masterMeta = await sharp(masterPath).metadata();
+  const target = masterDimensions(group, masterOutput);
+  const artifactKind = artifact.master_kind ?? "output-cover";
   if (
     masterMeta.format !== "png" ||
-    masterMeta.width !== masterOutput.width ||
-    masterMeta.height !== masterOutput.height ||
+    masterMeta.width !== target.width ||
+    masterMeta.height !== target.height ||
+    artifact.master.width !== target.width ||
+    artifact.master.height !== target.height ||
+    artifactKind !== (group.semantic_core ? "semantic-core" : "output-cover") ||
     artifact.normalization.scale_x !== artifact.normalization.scale_y ||
     artifact.normalization.direct_stretch !== false
   ) {

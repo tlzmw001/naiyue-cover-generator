@@ -106,6 +106,48 @@ async function main() {
     ) {
       throw new CoverError("RUN_VALIDATION_FAILED", `${output.id} preview hash changed`);
     }
+    const displayPreviews = artifact.previews.display_crops ?? [];
+    if (output.adaptation.mode === "shared-crop-core") {
+      if (
+        artifact.adaptation_mode !== "shared-crop-core" ||
+        artifact.crop_basis !== "user-approved-theoretical-crops" ||
+        !Array.isArray(artifact.visible_crops) ||
+        artifact.visible_crops.length !== output.adaptation.visible_crops.length ||
+        displayPreviews.length !== output.adaptation.visible_crops.length ||
+        !artifact.background_sample ||
+        typeof artifact.background_sample.ink_ratio !== "number" ||
+        typeof artifact.background_sample.max_ink_ratio !== "number" ||
+        artifact.background_sample.ink_ratio > artifact.background_sample.max_ink_ratio ||
+        artifact.outer_background?.style !== "source-matched-paper-only" ||
+        artifact.outer_background?.outer_border !== false ||
+        artifact.outer_background?.decorations !== false ||
+        artifact.outer_background?.semantic_content !== false
+      ) {
+        throw new CoverError("RUN_VALIDATION_FAILED", `${output.id} shared crop artifact is incomplete`);
+      }
+      for (const preview of displayPreviews) {
+        const expectedPreviewPath = path.join(runDir, "previews", `${output.id}-visible-${preview.id}.png`);
+        if (preview.path !== path.relative(projectRoot, expectedPreviewPath)) {
+          throw new CoverError("RUN_VALIDATION_FAILED", `${output.id} display crop preview path is invalid`);
+        }
+        const previewPath = expectedPreviewPath;
+        const previewMeta = await sharp(previewPath).metadata();
+        const crop = preview.crop;
+        if (
+          previewMeta.width !== crop.width ||
+          previewMeta.height !== crop.height ||
+          await sha256File(previewPath) !== preview.sha256 ||
+          artifact.inserted_cover.x < crop.x ||
+          artifact.inserted_cover.y < crop.y ||
+          artifact.inserted_cover.x + artifact.inserted_cover.width > crop.x + crop.width ||
+          artifact.inserted_cover.y + artifact.inserted_cover.height > crop.y + crop.height
+        ) {
+          throw new CoverError("RUN_VALIDATION_FAILED", `${output.id} display crop preview ${preview.id} is invalid`);
+        }
+      }
+    } else if (displayPreviews.length !== 0) {
+      throw new CoverError("RUN_VALIDATION_FAILED", `${output.id} has unexpected display crop previews`);
+    }
   }
   await readFile(path.join(runDir, "contact-sheet.png"));
   let humanStatus = "pending-final-output-review";

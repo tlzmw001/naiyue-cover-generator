@@ -17,29 +17,29 @@ const required = [
   "skills/naiyue-cover/agents/openai.yaml",
   "skills/naiyue-cover/assets/renderer.json",
   "skills/naiyue-cover/assets/fonts.conf",
-  "skills/naiyue-cover/assets/characters/manifest.json",
   "skills/naiyue-cover/assets/ip/naiyue.png",
   "skills/naiyue-cover/assets/ip/manifest.json",
-  "skills/naiyue-cover/assets/ip/poses/presenting/presenting-standard-v1.png",
   "skills/naiyue-cover/references/workflow.md",
   "skills/naiyue-cover/references/formats.md",
   "skills/naiyue-cover/references/visual-profiles/naiyue-whiteboard.yaml",
   "skills/naiyue-cover/references/platform-presets.yaml",
   "skills/naiyue-cover/references/prompt-templates/content-plan.md",
   "skills/naiyue-cover/references/prompt-templates/cover.md",
-  "skills/naiyue-cover/references/prompt-templates/character-pose.md",
   "skills/naiyue-cover/references/quality-rubric.md",
-  "skills/naiyue-cover/scripts/render.mjs",
   "skills/naiyue-cover/scripts/render-v3.mjs",
   "skills/naiyue-cover/scripts/register-master.mjs",
-  "skills/naiyue-cover/scripts/guard-asset-attempt.mjs",
   "skills/naiyue-cover/scripts/guard-cover-attempt.mjs",
-  "skills/naiyue-cover/scripts/validate-character.mjs",
-  "skills/naiyue-cover/scripts/validate-run.mjs",
   "skills/naiyue-cover/scripts/validate-v3-run.mjs",
+  "skills/naiyue-cover/scripts/lib/attempt-state.mjs",
+  "skills/naiyue-cover/scripts/lib/config-loader.mjs",
+  "skills/naiyue-cover/scripts/lib/contact-sheet.mjs",
+  "skills/naiyue-cover/scripts/lib/output-validator.mjs",
+  "skills/naiyue-cover/scripts/lib/spec-validator.mjs",
+  "skills/naiyue-cover/scripts/lib/text-layer.mjs",
   "skills/naiyue-cover/scripts/lib/v3-spec-validator.mjs",
   "skills/naiyue-cover/scripts/lib/master-artifact.mjs",
   "skills/naiyue-cover/scripts/lib/platform-adapter.mjs",
+  "skills/naiyue-cover/scripts/lib/whiteboard-svg.mjs",
   "skills/naiyue-paragraph-graph/SKILL.md",
   "skills/naiyue-paragraph-graph/agents/openai.yaml",
   "skills/naiyue-paragraph-graph/assets/runtime.json",
@@ -59,6 +59,20 @@ const required = [
   "skills/naiyue-paragraph-graph/scripts/lib/artifact-pipeline.mjs"
 ];
 
+const retiredV2 = [
+  "skills/naiyue-cover/assets/characters/manifest.json",
+  "skills/naiyue-cover/assets/characters/presenting.png",
+  "skills/naiyue-cover/assets/ip/poses/presenting/presenting-standard-v1.png",
+  "skills/naiyue-cover/references/prompt-templates/character-pose.md",
+  "skills/naiyue-cover/scripts/guard-asset-attempt.mjs",
+  "skills/naiyue-cover/scripts/render.mjs",
+  "skills/naiyue-cover/scripts/validate-character.mjs",
+  "skills/naiyue-cover/scripts/validate-run.mjs",
+  "skills/naiyue-cover/scripts/lib/crop-preview.mjs",
+  "skills/naiyue-cover/scripts/lib/layout.mjs",
+  "skills/naiyue-cover/scripts/lib/renderer.mjs"
+];
+
 async function walk(directory) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -73,6 +87,17 @@ async function requireFiles() {
   for (const relative of required) {
     const stats = await lstat(path.join(projectRoot, relative));
     if (!stats.isFile()) throw new Error(`required file is missing: ${relative}`);
+  }
+}
+
+async function rejectRetiredV2() {
+  for (const relative of retiredV2) {
+    try {
+      await lstat(path.join(projectRoot, relative));
+      throw new Error(`retired V2 file must not exist: ${relative}`);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
   }
 }
 
@@ -110,7 +135,12 @@ async function checkJsonAndFont() {
     profile.safe_padding?.background !== "paper-only" ||
     profile.safe_padding?.outer_border !== false ||
     profile.safe_padding?.decorations !== false ||
-    profile.safe_padding?.semantic_content !== false
+    profile.safe_padding?.semantic_content !== false ||
+    profile.shared_crop_core?.background !== "source-matched-paper-only" ||
+    profile.shared_crop_core?.sample_height_ratio !== 0.125 ||
+    profile.shared_crop_core?.min_luminance !== 180 ||
+    profile.shared_crop_core?.max_channel_spread !== 45 ||
+    profile.shared_crop_core?.max_ink_ratio !== 0.01
   ) {
     throw new Error("visual profile is missing the approved V3 imagegen or safe-padding rules");
   }
@@ -121,17 +151,6 @@ async function checkJsonAndFont() {
     throw new Error("identity reference hash does not match manifest");
   }
   await validateTransparentPng(identityPath, config, "identity reference");
-  let approved = 0;
-  for (const pose of ipManifest.poses) {
-    for (const variant of pose.variants) {
-      if (!variant.reviewed) continue;
-      approved += 1;
-      const posePath = path.join(skillRoot, "assets", variant.file);
-      if (await sha256File(posePath) !== variant.sha256) throw new Error(`${variant.variant_id} hash does not match manifest`);
-      await validateTransparentPng(posePath, config, variant.variant_id);
-    }
-  }
-  if (approved === 0) process.stdout.write("WARN IP manifest has no approved pose variants\n");
   if (profile.colors.paper === "#0870D8" || profile.allowed_colors.includes("#0870D8")) {
     throw new Error("whiteboard profile contains the retired enterprise-blue background");
   }
@@ -180,6 +199,7 @@ async function checkPlaceholders() {
 }
 
 await requireFiles();
+await rejectRetiredV2();
 await checkJavaScript();
 await checkJsonAndFont();
 await checkSymlink(".agents/skills/naiyue-cover", "skills/naiyue-cover");

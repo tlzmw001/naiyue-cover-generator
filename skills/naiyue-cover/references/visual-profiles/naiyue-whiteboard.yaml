@@ -52,6 +52,12 @@ safe_padding:
   outer_border: false
   decorations: false
   semantic_content: false
+shared_crop_core:
+  background: source-matched-paper-only
+  sample_height_ratio: 0.125
+  min_luminance: 180
+  max_channel_spread: 45
+  max_ink_ratio: 0.01
 flow:
   direction: horizontal
   min_items: 3

@@ -37,6 +37,7 @@
 - 每组指定一个 `master_output_id`，其宽高是归一化 `master.png` 的精确尺寸。
 - 相同组的多个尺寸共享已批准母图并等比派生。
 - 比例不同必须建立新组，调用 `image_gen` 重新构图；不能从旧母图直接裁出。
+- 同一上传图明确需要兼容多个中心裁切时，group 可以声明 `semantic_core`。该组全部 outputs 必须使用 `shared-crop-core`；此时 `master.png` 使用 semantic core 尺寸，`master_output_id` 只保留组内 output 接线。
 
 ## 4. 完整母图生成
 
@@ -55,6 +56,8 @@
    ```
 
 5. 完整读取宿主 `imagegen` Skill，用内置 `image_gen` 生成完整封面，包括标题、奈月、流程、纸张、边框与装饰。
+   - 普通组按 master output 比例生成。
+   - `shared-crop-core` 组按 `semantic_core` 比例生成完整内容核心，不生成上传图外围。顶部 12.5% 必须只有纯暖米白纸张纹理，供后续背景派生；不画外框、安全区线、标题、人物、图标、箭头或装饰。
 6. 不得静默改用需要 API Key 的外部接口或 CLI。
 7. 用工具返回的真实 artifact 运行：
 
@@ -89,7 +92,7 @@ AI 检查通过后展示 `master.png`、原始 artifact、标题事实源和检�
 - 修正 prompt 只描述一个明确缺陷，并列出所有不得改变的已接受内容。
 - 第二次仍有标题、额外文字、身份、手、姿势、构图或风格问题时停止报告。
 - 不得换 `issue_id` 绕过同一问题。
-- `cover-attempts.json` 与 V2 透明人物的 `asset-attempts.json` 分开。
+- 每个宽高比组只由 `cover-attempts.json` 记录生成次数。
 
 ## 7. 平台截图 calibration
 
@@ -101,7 +104,7 @@ AI 检查通过后展示 `master.png`、原始 artifact、标题事实源和检�
 4. 显示截图、分析范围和 overlay，进入 `platform-calibration-review`。
 5. 用户批准后写与 calibration hash 绑定的 `review.json`。
 
-一个截图只证明记录的 surface。没有截图或没有批准时，可以做普通封面，但不能启用 `evidence-safe-padding` 或声称平台裁切已保证。V2 preset 中的 safe area 只作构图提示，不是 V3 裁切证据。
+一个截图只证明记录的 surface。没有截图或没有批准时，可以做普通封面，但不能启用 `evidence-safe-padding` 或声称平台裁切已保证。平台 preset 不提供推测的安全区；裁切范围只能来自已批准的真实 calibration 或理论裁切合同。
 
 ## 8. 精确输出与安全留边
 
@@ -126,6 +129,16 @@ node skills/naiyue-cover/scripts/validate-v3-run.mjs --run <run-id>
 - 外围不画第二圈边框、胶带、装饰、标题、人物、图标或其他语义内容；
 - 生成最终上传图、crop overlay 和 simulated-visible。
 
+`adaptation.mode: shared-crop-core`：
+
+- 只在用户明确批准同一上传图的 2～4 个理论中心裁切范围后使用；
+- `basis` 固定为 `user-approved-theoretical-crops`，不能冒充截图 calibration；
+- 把 semantic core 用 `fit: inside` 等比放入全部 crop 的像素交集，不先缩成上传图比例；
+- 从 semantic core 顶部 12.5% 提取纸张样本；暗色或高色差像素超过 profile 阈值时明确失败；
+- 纸张样本通过后，按输出宽度等比缩放并纵向镜像铺展，不使用第二次 image generation；
+- 输出共同交集 preview、每个实际 crop preview 和交集 overlay；
+- artifact 记录 normalized 来源、像素 crop、inserted core、背景样本 hash 与 ink ratio。
+
 每个 output 产生 PNG、artifact、两个 preview；run 产生聚合 references、validation 和 contact sheet。
 
 ## 9. 最终 Review
@@ -147,6 +160,8 @@ node skills/naiyue-cover/scripts/validate-v3-run.mjs --run <run-id>
 - 不同比例构图不自然：只重做对应 aspect group。
 - 同比例尺寸错误或发生拉伸：修确定性代码并补测试，不重新生图。
 - calibration 不准确：回到平台截图分析和 Review，不修改母图。
+- 理论多裁切范围不准确：修正 `visible_crops` 后重新渲染；不能把它升级为截图证据。
+- semantic core 的顶部纸张样本含语义像素：重做该 core；不能回退到固定 profile 背景掩盖接缝。
 - 安全留边外围出现第二边框或内容：只修 platform adapter 并补测试。
 - 最终输出传播效果不接受：记录用户指出的具体层级；不得把沉默视为批准。
 
@@ -161,14 +176,3 @@ node skills/naiyue-cover/scripts/validate-v3-run.mjs --run <run-id>
 - `FAILED`
 
 没有适用的人审结论时不能进入 `COMPLETED_SCOPE`。
-
-## 12. V2 兼容入口
-
-历史 V2 spec 继续使用：
-
-```bash
-node skills/naiyue-cover/scripts/render.mjs --spec runs/<run-id>/cover-spec.json
-node skills/naiyue-cover/scripts/validate-run.mjs --run <run-id>
-```
-
-V2 的透明 pose、Pango 标题和确定性 renderer 保留，但新封面默认使用 V3。不得把 V2 artifact 与 V3 Review 混用。

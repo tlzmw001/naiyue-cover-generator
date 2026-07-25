@@ -1,7 +1,7 @@
 ---
 name: naiyue-cover
 description: >
-  从文章或 brief 生成带奈月形象的多尺寸横向文章封面：先人工确认标题、3～4 步流程和姿势意图，再用内置 image_gen 按宽高比族生成“奈月手绘知识白板”完整母图；保存真实 prompt/reference/raw artifact，并确定性输出精确像素、同比例多尺寸、平台截图校准后的无外框纸张安全留边与裁切预览。用户要求制作或调整 X、B站、微信公众号等横向文章封面、指定多组宽高、改变奈月姿势、校准平台裁切或验证封面 artifact 时使用。保留内容、完整封面、平台 calibration 和最终输出人工 Review；不用于一般图片生成、方图/竖图、批量发布或平台账号操作。
+  从文章或 brief 生成带奈月形象的多尺寸横向文章封面：先人工确认标题、3～4 步流程和姿势意图，再用内置 image_gen 按宽高比族生成“奈月手绘知识白板”完整母图；保存真实 prompt/reference/raw artifact，并确定性输出精确像素、同比例多尺寸、平台截图校准后的无外框纸张安全留边，或为同一上传图的多个理论中心裁切生成共同可见内容核心和各比例预览。用户要求制作或调整 X、B站、微信公众号等横向文章封面、指定多组宽高、改变奈月姿势、兼容 4:3/16:9 等多种展示裁切、校准平台裁切或验证封面 artifact 时使用。保留内容、完整封面、平台 calibration 和最终输出人工 Review；不用于一般图片生成、方图/竖图、批量发布或平台账号操作。
 ---
 
 # 奈月文章封面
@@ -21,20 +21,22 @@ description: >
    - `assets/ip/manifest.json`
 5. 用户必须明确给出每个 output 的最终 `width` 和 `height`。平台名只选择 preset，不能替代最终像素事实。
 6. V3 支持比例 1.5～2.5、单边 256～4096；不推测缺失尺寸。
+7. 安全区是 opt-in：用户没有明确提出裁切、安全区、多种展示比例共用或提供平台裁切证据时，默认使用 `adaptation.mode: none`，只保留正常设计内边距；不得仅根据平台名或 preset 主动缩小内容、增加纸张留白带或声称已适配裁切。
 
 ## 内容规划
 
 1. 把原文只读复制为 `runs/<run-id>/article.md`，计算 SHA-256，不修改来源文件。
 2. 用 [references/prompt-templates/content-plan.md](references/prompt-templates/content-plan.md) 保存真实 `content-plan-prompt.md`。
 3. 生成 `content-card.md`：
-   - 一个 1～2 行标题簇和重点片段；
+   - 一个 1～2 行标题簇和重点片段；文章已有标题时，默认只能调整换行和强调片段边界，按行拼接后的文字必须与来源标题逐字一致，包括空格、标点和英文大小写；
    - 一个白名单核心隐喻；
    - 3～4 个步骤、固定 icon ID 和语义；
    - `pose_id` 与可观察的 `pose_intent`；
    - 输出列表与完全相同宽高比的分组；
    - 主动省略内容。
-4. 到达 `content-card-review` 后立即停止。
-5. 用户批准后才写 `reviews/content-card.json` 和 `cover-spec.json` V3。Review 必须绑定当前内容卡 hash。
+4. 不得把缩写、润色、营销化改写或 AI 提炼标题混入普通内容卡审批。只有用户单独明确授权改写标题并批准具体新标题后，才允许偏离来源标题；普通的“批准内容卡”不构成改写授权。
+5. 到达 `content-card-review` 后立即停止。
+6. 用户批准后才写 `reviews/content-card.json` 和 `cover-spec.json` V3。Review 必须绑定当前内容卡 hash。
 
 ## 宽高比族
 
@@ -42,6 +44,7 @@ description: >
 - 每组选择一个 `master_output_id`。
 - 同组使用一个已批准 master 等比派生精确尺寸。
 - 比例不同必须创建不同组并重新调用 image_gen 构图，不能裁切旧母图代替。
+- 只有同一上传图明确需要兼容多个中心裁切时，使用 `shared-crop-core`：group 增加 `semantic_core` 精确尺寸，全部组内 outputs 使用相同的理论裁切合同。此时 master 是语义核心，不是上传图。
 
 ## 完整母图
 
@@ -56,6 +59,8 @@ description: >
    ```
 
 4. 完整读取宿主 `imagegen` Skill，并用内置 `image_gen` 生成一张完整封面。不得静默切换到需要 API Key 的外部路径。
+   - 普通组按 master output 比例生成完整封面。
+   - `shared-crop-core` 组按 `semantic_core` 比例生成完整语义画面；顶部 12.5% 只保留纯纸张纹理供确定性背景派生，不画外框、安全区标记或语义内容。
 5. 用工具返回的真实 artifact 运行：
 
    ```bash
@@ -95,6 +100,10 @@ description: >
 
 一个截图不能自动代表整个平台。没有真实截图与批准记录时，不能启用 `evidence-safe-padding`，也不能声称平台裁切已保证。
 
+用户明确要求理论安全区或多比例共同裁切实验、但没有平台截图时，可以生成标明假设范围的构图候选与裁切预览；它不是 `evidence-safe-padding`，不能冒充平台实测保证。安全区构图只使用用户批准的实际裁切交集和一层正常内边距，不得再叠加放大的百分比留白或额外整体缩小，否则会让裁切后仍然空旷。
+
+用户批准一张上传图的多个理论中心裁切范围后，可以使用 `shared-crop-core`。把全部 normalized crop 原样写入 spec，以 `user-approved-theoretical-crops` 标记证据级别；代码计算共同交集，不能把理论范围描述成平台实测保证。
+
 ## 精确输出
 
 完整母图和所需 calibration 均批准后运行：
@@ -109,6 +118,7 @@ V3 渲染器：
 - 同比例等比派生每个精确尺寸；
 - 禁止横纵拉伸；
 - 对 `evidence-safe-padding` 把完整封面缩入批准的 visible crop；
+- 对 `shared-crop-core` 把已批准 semantic core 用 `fit: inside` 放入全部理论裁切的共同交集；从 core 顶部通过机械检查的纯纸张条带派生同源背景，并为每个 crop 生成实际裁切预览；
 - 外围只补暖米白纸张纹理，不画第二边框、胶带、装饰或语义内容；
 - 保存 output artifact、crop overlay、visible preview、references、validation 和 contact sheet。
 
@@ -125,6 +135,8 @@ V3 渲染器：
 - 单一比例构图错误：只重做对应 aspect group。
 - 同比例尺寸、hash 或拉伸错误：修确定性代码并补测试，不重新生图。
 - 平台范围错误：重新分析截图并 Review，不改母图。
+- 共同裁切范围错误：修正 spec 中的理论 crop 并重新生成预览；如果交集比例改变导致构图不可接受，只重做对应 semantic core。
+- 同源纸张样本含标题、人物、图标、装饰或明显墨迹：停止并重做 semantic core，不能静默换成固定背景。
 - 安全留边外围错误：只修 platform adapter 并补测试。
 
 ## Review 返回
@@ -142,10 +154,6 @@ resume_from: <批准后的具体步骤>
 
 外层 `rndflow skip/only` 可以从任意阶段进入，但先恢复依赖链中最早未满足的门禁。不得把用户沉默视为批准。
 
-## V2 兼容
-
-历史 V2 spec 仍可使用 `render.mjs`、`validate-run.mjs` 和透明 pose 流程。新封面默认走 V3；V2 artifact 或 Review 不能冒充 V3 产物。
-
 ## 完成条件
 
 实现或修改 Skill 后运行项目检查：
@@ -154,4 +162,4 @@ resume_from: <批准后的具体步骤>
 npm run build
 ```
 
-普通封面必须同时通过机械检查与适用的人工门禁。不要发布、提交、推送、删除 V2 代码或旧资产，也不要修改 `.env`，除非用户另行明确授权。
+普通封面必须同时通过机械检查与适用的人工门禁。不要发布、提交、推送或修改 `.env`，除非用户另行明确授权。

@@ -105,6 +105,7 @@ async function main() {
     references.aspect_groups.push({
       id: group.id,
       master_output_id: group.master_output_id,
+      semantic_core: group.semantic_core ?? null,
       raw: master.artifact.raw,
       master: master.artifact.master,
       artifact: {
@@ -153,6 +154,15 @@ async function main() {
     const overlayPath = path.join(runDir, "previews", `${output.id}-crop-overlay.png`);
     const visiblePath = path.join(runDir, "previews", `${output.id}-visible.png`);
     const artifactPath = path.join(runDir, "artifacts", `${output.id}.json`);
+    const displayCropPreviews = (rendered.displayPreviews ?? []).map((preview) => {
+      const previewPath = path.join(runDir, "previews", `${output.id}-visible-${preview.id}.png`);
+      return {
+        ...preview,
+        path: previewPath,
+        relativePath: path.relative(projectRoot, previewPath),
+        sha256: sha256(preview.buffer)
+      };
+    });
     const artifact = {
       ...rendered.artifact,
       platform_id: output.platform_id,
@@ -179,14 +189,21 @@ async function main() {
         visible: {
           path: path.relative(projectRoot, visiblePath),
           sha256: sha256(rendered.visibleBuffer)
-        }
+        },
+        display_crops: displayCropPreviews.map((preview) => ({
+          id: preview.id,
+          crop: preview.crop,
+          path: preview.relativePath,
+          sha256: preview.sha256
+        }))
       }
     };
     pendingWrites.push(
       atomicWrite(outputPath, rendered.outputBuffer),
       atomicWrite(overlayPath, rendered.overlayBuffer),
       atomicWrite(visiblePath, rendered.visibleBuffer),
-      atomicWrite(artifactPath, `${JSON.stringify(artifact, null, 2)}\n`)
+      atomicWrite(artifactPath, `${JSON.stringify(artifact, null, 2)}\n`),
+      ...displayCropPreviews.map((preview) => atomicWrite(preview.path, preview.buffer))
     );
     entries.push({ ...output, buffer: rendered.outputBuffer });
     reports.push({
@@ -199,7 +216,9 @@ async function main() {
       adaptation_mode: output.adaptation.mode,
       transform: artifact.transform,
       visible_crop: artifact.visible_crop,
+      visible_crops: artifact.visible_crops ?? [],
       inserted_cover: artifact.inserted_cover,
+      background_sample: artifact.background_sample ?? null,
       outer_background: artifact.outer_background,
       mechanical_status: "passed",
       human_status: "pending"
