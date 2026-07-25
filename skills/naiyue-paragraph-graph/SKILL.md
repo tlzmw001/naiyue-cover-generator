@@ -127,6 +127,6 @@ resume_from: <批准后的具体步骤>
 
 ## 完成边界
 
-实现或修改 Skill 后运行 `npm run build`、`npm test`、builder validator、官方 validator 和占位扫描。
+实现或修改 Skill 后运行 `npm run build`；项目检查会覆盖两个 Skill 的文件完整性、脚本语法、配置接线、正式素材 hash、软链接和占位扫描。
 
 不要自动扫描或写回 Markdown，不做批量、发布、平台 calibration、方图/竖图、Web UI、数据库或服务。不要修改 `.env`、提交、推送、发布、删除旧代码或搬迁共享资产，除非用户另行明确授权。

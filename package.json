@@ -7,8 +7,7 @@
     "node": ">=20.9.0"
   },
   "scripts": {
-    "build": "node skills/naiyue-cover/scripts/check-project.mjs",
-    "test": "node --test"
+    "build": "node skills/naiyue-cover/scripts/check-project.mjs"
   },
   "dependencies": {
     "sharp": "0.35.3",

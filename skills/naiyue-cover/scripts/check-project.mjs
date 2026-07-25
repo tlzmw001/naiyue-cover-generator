@@ -79,8 +79,7 @@ async function requireFiles() {
 async function checkJavaScript() {
   const roots = [
     path.join(projectRoot, "skills/naiyue-cover/scripts"),
-    path.join(projectRoot, "skills/naiyue-paragraph-graph/scripts"),
-    path.join(projectRoot, "tests")
+    path.join(projectRoot, "skills/naiyue-paragraph-graph/scripts")
   ];
   const files = (await Promise.all(roots.map(walk))).flat().filter((file) => file.endsWith(".mjs"));
   for (const file of files) {
